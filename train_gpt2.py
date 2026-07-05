@@ -86,7 +86,7 @@ class GPT(nn.Module):
         ))
         self.lm_head = nn.Linear(config.n_embd, config.vocab_size, bias=False)
 
-    def forward(self, idx):
+    def forward(self, idx, targets=None):
         # idx is of shape (B, T)
         B, T = idx.size()
         assert T <= self.config.block_size, f"Cannot forward sequenct of length {T}, block size is {self.config.block_size}"
@@ -103,7 +103,10 @@ class GPT(nn.Module):
         # forward the final layernorm and the classifier
         x = self.transformer.ln_f(x)
         logits = self.lm_head(x) # (B, T, vocab_size)
-        return logits
+        loss = None
+        if targets is not None:
+            loss = F.cross_entropy(logits.view(-1, logits.size(-1)), targets.view(-1))
+        return logits, loss
 
     @classmethod
     def from_pretrained(cls, model_type):
@@ -157,16 +160,45 @@ class GPT(nn.Module):
 
 
 if __name__ == '__main__':
+    torch.manual_seed(1337)  # seeds CPU RNG
+    torch.mps.manual_seed(1337)  # seeds MPS RNG
+
     num_return_sequences = 5
     max_length = 30
 
-    model = GPT.from_pretrained('gpt2')
-    model.eval()
-    device = 'cuda' if torch.cuda.is_available() else 'mps' if torch.backends.mps.is_available() else 'cpu'
+    # device = 'cuda' if torch.cuda.is_available() else 'mps' if torch.backends.mps.is_available() else 'cpu'
+    device = 'cpu' # use CPU, MPS causes bug with loss
     print(f"Device: {device}")
+
+    # get a data batch
+    import tiktoken
+    enc = tiktoken.get_encoding('gpt2')
+    with open('input.txt', 'r') as f:
+        text = f.read()
+    text = text[:1000]
+    tokens = enc.encode(text)
+    B, T = 4, 32
+    buf = torch.tensor(tokens[:B*T + 1])
+    buf = buf.to(device)
+    x = buf[:-1].view(B, T)
+    y = buf[1:].view(B, T)
+
+    # get logits
+    model = GPT(GPTConfig())
     model.to(device)
 
-    # prefix tokens
+    # optimize!
+    optimizer = torch.optim.AdamW(model.parameters(), lr=3e-4)
+    for i in range(50):
+        optimizer.zero_grad()
+        logits, loss = model(x, y)
+        loss.backward()
+        optimizer.step()
+        print(f"Step {i}, loss: {loss.item():.3f}")
+
+    import sys; sys.exit(0)
+
+    # ------------ prefix tokens ------------
     import tiktoken
     enc = tiktoken.get_encoding('gpt2')
     tokens = enc.encode("Hello, I'm a language model,")
