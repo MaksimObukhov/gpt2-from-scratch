@@ -1,0 +1,49 @@
+# --- Python ---
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+build/
+dist/
+*.egg-info/
+.eggs/
+
+# --- Virtual environment ---
+.venv/
+venv/
+env/
+
+# --- macOS ---
+.DS_Store
+.AppleDouble
+.LSOverride
+._*
+
+# --- Jupyter ---
+.ipynb_checkpoints/
+
+# --- IDE / editors ---
+.vscode/
+.idea/
+*.swp
+
+# --- ML / training artifacts ---
+*.pt
+*.pth
+*.ckpt
+*.bin
+*.safetensors
+wandb/
+runs/
+logs/
+checkpoints/
+data/
+*.log
+
+# --- Env / secrets ---
+.env
+.env.local
+
+# --- OS misc ---
+Thumbs.db
